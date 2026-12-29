@@ -1,0 +1,6 @@
+{
+  "name": "12th Daily Live Test",
+  "description": "Bihar Board Class 12 Science students ke liye daily live objective test, OMR sheet, instant result aur textbook explanations.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

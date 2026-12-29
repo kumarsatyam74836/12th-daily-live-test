@@ -1,0 +1,78 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      app_url:
+        description: 'Published app URL (HTTPS)'
+        required: true
+        default: 'https://ais-pre-mhaxpzvugkv65ivoh6lvvj-481479258759.asia-east1.run.app'
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Capacitor & create Android shell
+        env:
+          APP_URL: ${{ github.event.inputs.app_url }}
+        run: |
+          npm install --no-save @capacitor/core @capacitor/cli @capacitor/android
+          cat > capacitor.config.json <<EOF
+          {
+            "appId": "com.satyam.dailylivetest",
+            "appName": "12th Daily Live Test",
+            "webDir": "dist",
+            "server": {
+              "url": "$APP_URL",
+              "cleartext": false
+            }
+          }
+          EOF
+          mkdir -p dist
+          echo "<!doctype html><html><body>12th Daily Live Test</body></html>" > dist/index.html
+          npx cap add android
+          npx cap sync android
+
+      - name: Build Android APK (Debug)
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Rename APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk 12th-Daily-Live-Test.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: 12th-Daily-Live-Test-APK
+          path: 12th-Daily-Live-Test.apk
+
+      - name: Publish APK to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-latest
+          name: 12th Daily Live Test APK
+          body: Direct installable Android APK for 12th Daily Live Test.
+          files: 12th-Daily-Live-Test.apk
