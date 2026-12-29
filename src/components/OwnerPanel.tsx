@@ -1,8 +1,13 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, Check, Copy, KeyRound, Link2, Loader2, Plus } from 'lucide-react';
+import { ArrowLeft, Check, Copy, KeyRound, Link2, Loader2, Plus, Server } from 'lucide-react';
 import { SUBJECT_MAP } from '../constants/subjects';
 import type { TestSummary } from '../types';
-import { apiJson } from '../utils/client';
+import {
+  apiJson,
+  getConfiguredServerUrl,
+  isNativeApp,
+  saveConfiguredServerUrl,
+} from '../utils/client';
 
 interface OwnerPanelProps {
   tests: TestSummary[];
@@ -11,6 +16,7 @@ interface OwnerPanelProps {
   onAddNewTest: () => void;
   onAddAnswerKey: (test: TestSummary) => void;
   onLogoutOwner: () => void;
+  onServerUrlChanged?: () => void;
 }
 
 export function OwnerPanel({
@@ -20,14 +26,20 @@ export function OwnerPanel({
   onAddNewTest,
   onAddAnswerKey,
   onLogoutOwner,
+  onServerUrlChanged,
 }: OwnerPanelProps) {
   const missingKeyTests = tests.filter((t) => t.answerCount < t.questionCount);
+  const nativeMode = isNativeApp();
 
   const [apkUrl, setApkUrl] = useState('');
   const [savingApk, setSavingApk] = useState(false);
   const [apkSavedMsg, setApkSavedMsg] = useState<string | null>(null);
   const [apkError, setApkError] = useState<string | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
+
+  const [serverUrlInput, setServerUrlInput] = useState(() => getConfiguredServerUrl());
+  const [serverSavedMsg, setServerSavedMsg] = useState<string | null>(null);
+  const [serverError, setServerError] = useState<string | null>(null);
 
   const installLink = `${window.location.origin}/install`;
 
@@ -67,6 +79,24 @@ export function OwnerPanel({
     } finally {
       setSavingApk(false);
     }
+  };
+
+  const handleSaveServerUrl = () => {
+    setServerSavedMsg(null);
+    setServerError(null);
+    const saved = saveConfiguredServerUrl(serverUrlInput);
+    if (!saved.ok) {
+      setServerError(saved.error || 'सही Server URL डालें।');
+      return;
+    }
+    setServerSavedMsg(
+      saved.url
+        ? 'Shared Server Link जुड़ गया! अब दोबारा Owner Code से खोलें।'
+        : 'Server लिंक हटा दिया गया। अब फोन के अंदर offline mode चालू है।'
+    );
+    window.setTimeout(() => {
+      onServerUrlChanged?.();
+    }, 600);
   };
 
   return (
@@ -158,6 +188,39 @@ export function OwnerPanel({
             {apkError && <p className="text-xs text-[#fca5a5]">{apkError}</p>}
           </div>
         </div>
+
+        {/* Optional Shared Server Link for Native APK */}
+        {nativeMode && (
+          <div className="mt-6 rounded-2xl bg-[#3a2013] border border-[#5a3620] p-4 sm:p-5 space-y-2.5">
+            <div className="flex items-center gap-2 text-sm font-bold text-[#fff3e8]">
+              <Server className="w-4 h-4 text-[#f97316]" />
+              <span>Shared Server Link (Optional)</span>
+            </div>
+            <p className="text-xs text-[#d8b49c] leading-relaxed">
+              {getConfiguredServerUrl()
+                ? 'यह APK अभी Shared Server से जुड़ा है। लिंक हटाने के लिए बॉक्स खाली करके Save दबाएँ।'
+                : 'अभी यह APK सीधे इसी फोन में चल रहा है। सभी छात्रों के फोन में एक साथ Live Test और AI PDF पढ़ने के लिए Publish किया हुआ https:// लिंक यहाँ डालें।'}
+            </p>
+            <div className="flex items-center gap-2">
+              <input
+                type="url"
+                value={serverUrlInput}
+                onChange={(e) => setServerUrlInput(e.target.value)}
+                placeholder="https://your-published-app.run.app"
+                className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-[#2a1408] border border-[#5a3620] text-[#fff3e8] placeholder-[#d8b49c]/45 text-xs focus:outline-none focus:border-[#f97316]"
+              />
+              <button
+                type="button"
+                onClick={handleSaveServerUrl}
+                className="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl gradient-main-btn text-white text-xs font-bold min-h-[38px]"
+              >
+                Save
+              </button>
+            </div>
+            {serverSavedMsg && <p className="text-xs text-[#86efac]">{serverSavedMsg}</p>}
+            {serverError && <p className="text-xs text-[#fca5a5]">{serverError}</p>}
+          </div>
+        )}
 
         {missingKeyTests.length > 0 && (
           <div className="mt-7 space-y-3">

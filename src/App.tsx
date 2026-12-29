@@ -265,6 +265,11 @@ export default function App() {
           onAddNewTest={() => setView({ name: 'add-test' })}
           onAddAnswerKey={(t) => handleRequestAddAnswerKey(t.id, t.subject, t.testName)}
           onLogoutOwner={handleLogoutOwner}
+          onServerUrlChanged={() => {
+            setOwnerToken(null);
+            setView({ name: 'home' });
+            refreshTests();
+          }}
         />
       )}
 

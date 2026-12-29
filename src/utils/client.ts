@@ -1,4 +1,5 @@
 import type { DraftData, OptionLetter, TestSummary } from '../types';
+import { handleLocalApi } from './localFallback';
 
 const DEVICE_ID_KEY = 'dlt_device_id_v1';
 const TEST_CACHE_KEY = 'dlt_tests_cache_v1';
@@ -188,11 +189,7 @@ export async function apiJson<T>(
   ownerToken?: string | null
 ): Promise<T> {
   if (isApkMissingServer()) {
-    const err = new Error(
-      'यह APK अभी Server से जुड़ा नहीं है। अपना Publish किया हुआ https:// Server लिंक जोड़ें।'
-    ) as Error & { status?: number; code?: string };
-    err.code = 'MISSING_SERVER_URL';
-    throw err;
+    return handleLocalApi<T>(url, options, ownerToken);
   }
 
   const headers: Record<string, string> = {
