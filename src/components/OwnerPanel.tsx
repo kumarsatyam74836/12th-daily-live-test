@@ -3,6 +3,7 @@ import { ArrowLeft, Check, Copy, KeyRound, Link2, Loader2, Plus, Server } from '
 import { SUBJECT_MAP } from '../constants/subjects';
 import type { TestSummary } from '../types';
 import {
+  DEFAULT_NATIVE_API_BASE,
   apiJson,
   getConfiguredServerUrl,
   isNativeApp,
@@ -41,7 +42,8 @@ export function OwnerPanel({
   const [serverSavedMsg, setServerSavedMsg] = useState<string | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
 
-  const installLink = `${window.location.origin}/install`;
+  const activeServerUrl = getConfiguredServerUrl();
+  const installLink = `${nativeMode ? activeServerUrl || DEFAULT_NATIVE_API_BASE : window.location.origin}/install`;
 
   useEffect(() => {
     apiJson<{ apkUrl: string }>('/api/app-settings')
@@ -91,8 +93,8 @@ export function OwnerPanel({
     }
     setServerSavedMsg(
       saved.url
-        ? 'Shared Server Link जुड़ गया! अब दोबारा Owner Code से खोलें।'
-        : 'Server लिंक हटा दिया गया। अब फोन के अंदर offline mode चालू है।'
+        ? 'Shared Server Link सेव हो गया! अब सभी छात्रों को यही Live Test दिखेंगे।'
+        : 'Default Live Server पर वापस जुड़ गया।'
     );
     window.setTimeout(() => {
       onServerUrlChanged?.();
@@ -194,19 +196,17 @@ export function OwnerPanel({
           <div className="mt-6 rounded-2xl bg-[#3a2013] border border-[#5a3620] p-4 sm:p-5 space-y-2.5">
             <div className="flex items-center gap-2 text-sm font-bold text-[#fff3e8]">
               <Server className="w-4 h-4 text-[#f97316]" />
-              <span>Shared Server Link (Optional)</span>
+              <span>Shared Server Link</span>
             </div>
             <p className="text-xs text-[#d8b49c] leading-relaxed">
-              {getConfiguredServerUrl()
-                ? 'यह APK अभी Shared Server से जुड़ा है। लिंक हटाने के लिए बॉक्स खाली करके Save दबाएँ।'
-                : 'अभी यह APK सीधे इसी फोन में चल रहा है। सभी छात्रों के फोन में एक साथ Live Test और AI PDF पढ़ने के लिए Publish किया हुआ https:// लिंक यहाँ डालें।'}
+              यह APK सीधे आपके लाइव server से जुड़ा है ताकि हर छात्र के फोन में एक साथ Live Test दिखे। नया server बदलने पर ही यहाँ दूसरा https:// लिंक डालें।
             </p>
             <div className="flex items-center gap-2">
               <input
                 type="url"
                 value={serverUrlInput}
                 onChange={(e) => setServerUrlInput(e.target.value)}
-                placeholder="https://your-published-app.run.app"
+                placeholder={DEFAULT_NATIVE_API_BASE}
                 className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-[#2a1408] border border-[#5a3620] text-[#fff3e8] placeholder-[#d8b49c]/45 text-xs focus:outline-none focus:border-[#f97316]"
               />
               <button

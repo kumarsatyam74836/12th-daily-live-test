@@ -41,6 +41,8 @@ jobs:
           "$SDKMANAGER" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
 
       - name: Build web app (bundled inside APK)
+        env:
+          VITE_API_BASE_URL: https://service-12th-daily-live-test.ai.studio
         run: |
           npm install --legacy-peer-deps --no-audit --no-fund
           npx vite build

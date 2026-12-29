@@ -123,6 +123,8 @@ const BUILD_API_BASE = (
   (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_API_BASE_URL || ''
 ).replace(/\/+$/, '');
 
+export const DEFAULT_NATIVE_API_BASE = 'https://service-12th-daily-live-test.ai.studio';
+
 const SERVER_URL_KEY = 'dlt_server_url_v1';
 
 export function isNativeApp(): boolean {
@@ -144,9 +146,9 @@ export function getConfiguredServerUrl(): string {
     if (saved.startsWith('https://') || saved.startsWith('http://localhost')) {
       return saved;
     }
-    return '';
+    return DEFAULT_NATIVE_API_BASE;
   } catch {
-    return '';
+    return DEFAULT_NATIVE_API_BASE;
   }
 }
 

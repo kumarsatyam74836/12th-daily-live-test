@@ -112,6 +112,26 @@ export default function App() {
     }
   }, [refreshTests]);
 
+  useEffect(() => {
+    const onFocusOrVisible = () => {
+      if (document.visibilityState === 'visible') {
+        refreshTests();
+      }
+    };
+    window.addEventListener('focus', onFocusOrVisible);
+    document.addEventListener('visibilitychange', onFocusOrVisible);
+    const interval = window.setInterval(() => {
+      if (view.name === 'home' && document.visibilityState === 'visible') {
+        refreshTests();
+      }
+    }, 30000);
+    return () => {
+      window.removeEventListener('focus', onFocusOrVisible);
+      document.removeEventListener('visibilitychange', onFocusOrVisible);
+      window.clearInterval(interval);
+    };
+  }, [refreshTests, view.name]);
+
   const handleOpenHistory = () => {
     setView({ name: 'history' });
     refreshHistory();
