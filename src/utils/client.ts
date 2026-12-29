@@ -118,11 +118,68 @@ export function clearInProgressAttempt(testId: string): void {
   }
 }
 
-const API_BASE = ((import.meta as { env?: Record<string, string | undefined> }).env?.VITE_API_BASE_URL || '').replace(/\/+$/, '');
+const BUILD_API_BASE = (
+  (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_API_BASE_URL || ''
+).replace(/\/+$/, '');
+
+const SERVER_URL_KEY = 'dlt_server_url_v1';
+
+export function isNativeApp(): boolean {
+  if (typeof window === 'undefined') return false;
+  const win = window as unknown as {
+    Capacitor?: { isNativePlatform?: () => boolean };
+  };
+  if (typeof win.Capacitor?.isNativePlatform === 'function') {
+    return win.Capacitor.isNativePlatform();
+  }
+  return window.location.protocol === 'capacitor:' || window.location.hostname === 'localhost' && window.location.port === '';
+}
+
+export function getConfiguredServerUrl(): string {
+  if (BUILD_API_BASE) return BUILD_API_BASE;
+  if (!isNativeApp()) return '';
+  try {
+    const saved = (localStorage.getItem(SERVER_URL_KEY) || '').trim().replace(/\/+$/, '');
+    if (saved.startsWith('https://') || saved.startsWith('http://localhost')) {
+      return saved;
+    }
+    return '';
+  } catch {
+    return '';
+  }
+}
+
+export function saveConfiguredServerUrl(raw: string): { ok: boolean; error?: string; url?: string } {
+  const cleaned = raw.trim().replace(/\/+$/, '');
+  if (!cleaned) {
+    try {
+      localStorage.removeItem(SERVER_URL_KEY);
+    } catch {
+      // ignore
+    }
+    return { ok: true, url: '' };
+  }
+  try {
+    const parsed = new URL(cleaned);
+    if (parsed.protocol !== 'https:' && parsed.hostname !== 'localhost') {
+      return { ok: false, error: 'कृपया https:// से शुरू होने वाला सही Server लिंक डालें।' };
+    }
+    const normalized = `${parsed.origin}${parsed.pathname}`.replace(/\/+$/, '');
+    localStorage.setItem(SERVER_URL_KEY, normalized);
+    return { ok: true, url: normalized };
+  } catch {
+    return { ok: false, error: 'सही Server URL डालें (जैसे https://your-app.run.app)।' };
+  }
+}
 
 export function apiUrl(path: string): string {
   if (!path.startsWith('/')) return path;
-  return API_BASE ? `${API_BASE}${path}` : path;
+  const base = getConfiguredServerUrl();
+  return base ? `${base}${path}` : path;
+}
+
+export function isApkMissingServer(): boolean {
+  return isNativeApp() && !getConfiguredServerUrl();
 }
 
 export async function apiJson<T>(
@@ -130,6 +187,14 @@ export async function apiJson<T>(
   options: RequestInit = {},
   ownerToken?: string | null
 ): Promise<T> {
+  if (isApkMissingServer()) {
+    const err = new Error(
+      'यह APK अभी Server से जुड़ा नहीं है। अपना Publish किया हुआ https:// Server लिंक जोड़ें।'
+    ) as Error & { status?: number; code?: string };
+    err.code = 'MISSING_SERVER_URL';
+    throw err;
+  }
+
   const headers: Record<string, string> = {
     ...(options.headers as Record<string, string>),
   };
@@ -140,16 +205,38 @@ export async function apiJson<T>(
     headers['Authorization'] = `Bearer ${ownerToken}`;
   }
 
-  const res = await fetch(apiUrl(url), { ...options, headers });
-  let data: unknown = null;
+  let res: Response;
   try {
-    data = await res.json();
+    res = await fetch(apiUrl(url), { ...options, headers });
   } catch {
-    data = null;
+    throw new Error('Server से connect नहीं हो पाया। Internet या Server लिंक जाँचें।');
   }
+
+  const contentType = res.headers.get('content-type') || '';
+  let data: unknown = null;
+  if (contentType.includes('application/json')) {
+    try {
+      data = await res.json();
+    } catch {
+      data = null;
+    }
+  } else {
+    try {
+      const text = await res.text();
+      if (text.trim().startsWith('{') || text.trim().startsWith('[')) {
+        data = JSON.parse(text);
+      }
+    } catch {
+      data = null;
+    }
+  }
+
   if (!res.ok) {
     const msg =
-      (data && typeof data === 'object' && 'error' in data && typeof (data as { error: unknown }).error === 'string'
+      (data &&
+      typeof data === 'object' &&
+      'error' in data &&
+      typeof (data as { error: unknown }).error === 'string'
         ? (data as { error: string }).error
         : null) || 'कुछ गलत हो गया। दोबारा कोशिश करें।';
     const err = new Error(msg) as Error & { status?: number; payload?: unknown };
@@ -157,5 +244,10 @@ export async function apiJson<T>(
     err.payload = data;
     throw err;
   }
+
+  if (data === null || typeof data !== 'object') {
+    throw new Error('Server से सही डेटा नहीं मिला। अपना Publish किया हुआ Server लिंक जाँचें।');
+  }
+
   return data as T;
 }

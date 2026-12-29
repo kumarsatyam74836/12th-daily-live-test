@@ -1,31 +1,50 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Loader2, Lock, X } from 'lucide-react';
+import { Loader2, Lock, RefreshCw, Server, X } from 'lucide-react';
 import type { OwnerStatusResponse } from '../types';
-import { apiJson } from '../utils/client';
+import {
+  apiJson,
+  getConfiguredServerUrl,
+  isNativeApp,
+  saveConfiguredServerUrl,
+} from '../utils/client';
 
 interface OwnerAuthModalProps {
   onClose: () => void;
   onAuthenticated: (token: string) => void;
+  onServerUrlSaved?: () => void;
 }
 
-export function OwnerAuthModal({ onClose, onAuthenticated }: OwnerAuthModalProps) {
+export function OwnerAuthModal({
+  onClose,
+  onAuthenticated,
+  onServerUrlSaved,
+}: OwnerAuthModalProps) {
   const [status, setStatus] = useState<OwnerStatusResponse | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [code, setCode] = useState('');
   const [confirmCode, setConfirmCode] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [lockSeconds, setLockSeconds] = useState(0);
 
+  const [serverUrlInput, setServerUrlInput] = useState(() => getConfiguredServerUrl());
+  const [serverUrlError, setServerUrlError] = useState<string | null>(null);
+  const nativeMode = isNativeApp();
+
   const loadStatus = async () => {
     setLoading(true);
+    setLoadError(null);
     setError(null);
     try {
       const res = await apiJson<OwnerStatusResponse>('/api/owner/status');
       setStatus(res);
       setLockSeconds(res.lockRemainingSeconds || 0);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Status check नहीं हो पाया।');
+      setStatus(null);
+      setLoadError(
+        err instanceof Error ? err.message : 'Server से संपर्क नहीं हो पाया। दोबारा कोशिश करें।'
+      );
     } finally {
       setLoading(false);
     }
@@ -53,6 +72,17 @@ export function OwnerAuthModal({ onClose, onAuthenticated }: OwnerAuthModalProps
     const m = Math.floor(sec / 60);
     const s = sec % 60;
     return `${m}:${String(s).padStart(2, '0')}`;
+  };
+
+  const handleSaveServerUrl = () => {
+    const saved = saveConfiguredServerUrl(serverUrlInput);
+    if (!saved.ok) {
+      setServerUrlError(saved.error || 'सही URL डालें।');
+      return;
+    }
+    setServerUrlError(null);
+    onServerUrlSaved?.();
+    loadStatus();
   };
 
   const handleSubmit = async (e: FormEvent) => {
@@ -123,6 +153,47 @@ export function OwnerAuthModal({ onClose, onAuthenticated }: OwnerAuthModalProps
             <Loader2 className="w-5 h-5 animate-spin text-[#f97316]" />
             <span>जाँच हो रही है…</span>
           </div>
+        ) : loadError || !status ? (
+          <div className="space-y-4">
+            <p className="text-xs sm:text-sm text-[#fca5a5] bg-[#dc2626]/15 border border-[#dc2626]/40 rounded-xl px-3.5 py-2.5 leading-relaxed">
+              {loadError || 'Server से connect नहीं हो पाया।'}
+            </p>
+
+            {nativeMode && (
+              <div className="space-y-2 rounded-xl bg-[#2a1408] border border-[#5a3620] p-3">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-[#fff3e8]">
+                  <Server className="w-3.5 h-3.5 text-[#f97316]" />
+                  <span>Published Server Link जोड़ें</span>
+                </div>
+                <input
+                  type="url"
+                  value={serverUrlInput}
+                  onChange={(e) => setServerUrlInput(e.target.value)}
+                  placeholder="https://your-published-app.run.app"
+                  className="w-full px-3 py-2 rounded-lg bg-[#3a2013] border border-[#5a3620] text-[#fff3e8] placeholder-[#d8b49c]/45 text-xs focus:outline-none focus:border-[#f97316]"
+                />
+                {serverUrlError && (
+                  <p className="text-[11px] text-[#fca5a5]">{serverUrlError}</p>
+                )}
+                <button
+                  type="button"
+                  onClick={handleSaveServerUrl}
+                  className="w-full py-2.5 rounded-lg gradient-main-btn text-white text-xs font-bold"
+                >
+                  Server जोड़ो और आगे बढ़ो
+                </button>
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={loadStatus}
+              className="w-full py-2.5 rounded-xl bg-[#2a1408] border border-[#5a3620] text-[#fff3e8] text-sm font-semibold flex items-center justify-center gap-2 min-h-[44px]"
+            >
+              <RefreshCw className="w-4 h-4" />
+              दोबारा कोशिश करो
+            </button>
+          </div>
         ) : lockSeconds > 0 ? (
           <div className="py-5 text-center space-y-3">
             <p className="text-sm text-[#fff3e8]">
@@ -143,7 +214,7 @@ export function OwnerAuthModal({ onClose, onAuthenticated }: OwnerAuthModalProps
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
             <p className="text-xs text-[#d8b49c] leading-relaxed">
-              {status && !status.configured
+              {!status.configured
                 ? 'पहली बार के लिए कम से कम 8 अक्षर का Owner Code बनाएँ (अक्षर और अंक दोनों जरूरी)। यह सुरक्षित तरीके से hashed save होगा।'
                 : 'Owner Setting खोलने के लिए अपना Owner Code डालें।'}
             </p>
@@ -163,7 +234,7 @@ export function OwnerAuthModal({ onClose, onAuthenticated }: OwnerAuthModalProps
               />
             </div>
 
-            {status && !status.configured && (
+            {!status.configured && (
               <div>
                 <label className="block text-xs font-semibold text-[#d8b49c] mb-1.5">
                   दोबारा लिखो (Confirm)
@@ -191,7 +262,7 @@ export function OwnerAuthModal({ onClose, onAuthenticated }: OwnerAuthModalProps
               className="w-full py-3 rounded-xl gradient-main-btn text-white text-sm font-bold shadow-lg disabled:opacity-60 flex items-center justify-center gap-2 min-h-[46px]"
             >
               {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
-              {status && !status.configured ? 'Code सेव करो और खोलो' : 'Unlock करो'}
+              {!status.configured ? 'Code सेव करो और खोलो' : 'Unlock करो'}
             </button>
           </form>
         )}

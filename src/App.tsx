@@ -73,8 +73,9 @@ export default function App() {
   const refreshTests = useCallback(async () => {
     try {
       const res = await apiJson<{ tests: TestSummary[] }>('/api/tests');
-      setTests(res.tests);
-      saveCachedTests(res.tests);
+      const list = Array.isArray(res?.tests) ? res.tests : [];
+      setTests(list);
+      saveCachedTests(list);
       setTestsError(null);
     } catch (err) {
       setTestsError(
@@ -90,7 +91,7 @@ export default function App() {
       const res = await apiJson<{ history: HistoryRow[] }>(
         `/api/history?deviceId=${encodeURIComponent(deviceId)}`
       );
-      setHistoryRows(res.history);
+      setHistoryRows(Array.isArray(res?.history) ? res.history : []);
     } catch (err) {
       setHistoryError(err instanceof Error ? err.message : 'History नहीं खुल पाई।');
     } finally {
@@ -311,6 +312,7 @@ export default function App() {
             setPendingKeyAction(null);
           }}
           onAuthenticated={handleAuthenticated}
+          onServerUrlSaved={refreshTests}
         />
       )}
 
