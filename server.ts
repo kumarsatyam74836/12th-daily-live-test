@@ -787,10 +787,57 @@ app.all('/api/*', (_req, res) => {
 async function startServer() {
   if (!IS_PROD) {
     const { createServer: createViteServer } = await import('vite');
+    // Serve a WebSocket-free /@vite/client shim in dev mode so HMR stays disabled without console errors.
+    app.get('/@vite/client', (_req, res) => {
+      res.type('application/javascript; charset=utf-8').send(`
+const sheetsMap = new Map();
+export function updateStyle(id, content) {
+  let style = sheetsMap.get(id);
+  if (!style) {
+    style = document.createElement('style');
+    style.setAttribute('type', 'text/css');
+    style.setAttribute('data-vite-dev-id', id);
+    style.textContent = content;
+    document.head.appendChild(style);
+    sheetsMap.set(id, style);
+  } else {
+    style.textContent = content;
+  }
+}
+export function removeStyle(id) {
+  const style = sheetsMap.get(id);
+  if (style) {
+    document.head.removeChild(style);
+    sheetsMap.delete(id);
+  }
+}
+export function createHotContext() {
+  return {
+    data: {},
+    accept() {},
+    acceptExports() {},
+    dispose() {},
+    prune() {},
+    invalidate() {},
+    decline() {},
+    on() {},
+    off() {},
+    send() {},
+  };
+}
+export function injectQuery(url, queryToInject) {
+  if (!url.startsWith('.') && !url.startsWith('/')) return url;
+  const [pathname, rest] = url.split('?');
+  return pathname + '?' + queryToInject + (rest ? '&' + rest : '');
+}
+export class ErrorOverlay {}
+`);
+    });
     const vite = await createViteServer({
       server: {
         middlewareMode: true,
         hmr: false,
+        ws: false,
       },
       appType: 'spa',
     });
