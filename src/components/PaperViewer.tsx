@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Loader2, RefreshCw, X, ZoomIn, ZoomOut } from 'lucide-react';
 import type { PaperFileInfo } from '../types';
+import { apiUrl } from '../utils/client';
 import { destroyPdfDoc, openPdfFromUrl } from '../utils/pdfLoader';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 
@@ -10,7 +11,7 @@ interface PaperViewerProps {
 }
 
 export function PaperViewer({ paperFile, onClose }: PaperViewerProps) {
-  const url = `/api/files/${encodeURIComponent(paperFile.fileId)}`;
+  const url = apiUrl(`/api/files/${encodeURIComponent(paperFile.fileId)}`);
   const isPdf =
     paperFile.mimeType === 'application/pdf' ||
     paperFile.originalName.toLowerCase().endsWith('.pdf');

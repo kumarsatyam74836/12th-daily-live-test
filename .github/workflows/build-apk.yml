@@ -6,10 +6,10 @@ on:
       - '.github/workflows/build-apk.yml'
   workflow_dispatch:
     inputs:
-      app_url:
-        description: 'Published app URL (HTTPS)'
-        required: true
-        default: 'https://ais-pre-mhaxpzvugkv65ivoh6lvvj-481479258759.asia-east1.run.app'
+      api_url:
+        description: 'Public published backend URL (optional, leave empty for offline UI)'
+        required: false
+        default: ''
 
 permissions:
   contents: write
@@ -22,10 +22,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js 20
+      - name: Setup Node.js 22
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
 
       - name: Setup Java 17
         uses: actions/setup-java@v4
@@ -40,12 +40,18 @@ jobs:
           yes | "$SDKMANAGER" --licenses > /dev/null || true
           "$SDKMANAGER" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
 
-      - name: Create isolated Capacitor 6 Android project
+      - name: Build web app (bundled inside APK)
         env:
-          APP_URL: ${{ github.event.inputs.app_url || 'https://ais-pre-mhaxpzvugkv65ivoh6lvvj-481479258759.asia-east1.run.app' }}
+          VITE_API_BASE_URL: ${{ github.event.inputs.api_url || '' }}
+        run: |
+          npm install --no-audit --no-fund
+          npm run build
+
+      - name: Create isolated Capacitor 6 Android project
         run: |
           rm -rf android-wrapper
           mkdir -p android-wrapper/www
+          cp -r dist/* android-wrapper/www/
           cp -f public/pwa-512x512.png android-wrapper/icon.png 2>/dev/null || true
           cd android-wrapper
           npm init -y
@@ -57,16 +63,11 @@ jobs:
               appName: "12th Daily Live Test",
               webDir: "www",
               server: {
-                url: process.env.APP_URL,
-                cleartext: false
-              },
-              android: {
-                allowMixedContent: false
+                androidScheme: "https"
               }
             };
             fs.writeFileSync("capacitor.config.json", JSON.stringify(cfg, null, 2));
           '
-          echo '<!doctype html><html><body style="background:#2a1408;color:#fff3e8;font-family:sans-serif;text-align:center;padding:40px">12th Daily Live Test</body></html>' > www/index.html
           npx cap add android
           if [ -f icon.png ]; then
             for dir in android/app/src/main/res/mipmap-*; do

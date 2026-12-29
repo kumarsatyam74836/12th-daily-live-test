@@ -118,6 +118,13 @@ export function clearInProgressAttempt(testId: string): void {
   }
 }
 
+const API_BASE = ((import.meta as { env?: Record<string, string | undefined> }).env?.VITE_API_BASE_URL || '').replace(/\/+$/, '');
+
+export function apiUrl(path: string): string {
+  if (!path.startsWith('/')) return path;
+  return API_BASE ? `${API_BASE}${path}` : path;
+}
+
 export async function apiJson<T>(
   url: string,
   options: RequestInit = {},
@@ -133,7 +140,7 @@ export async function apiJson<T>(
     headers['Authorization'] = `Bearer ${ownerToken}`;
   }
 
-  const res = await fetch(url, { ...options, headers });
+  const res = await fetch(apiUrl(url), { ...options, headers });
   let data: unknown = null;
   try {
     data = await res.json();
